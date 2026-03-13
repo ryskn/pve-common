@@ -128,6 +128,8 @@ sub tap_rate_limit {
 sub read_bridge_mtu {
     my ($bridge) = @_;
 
+    return 1500 if is_vpp_bridge($bridge);
+
     my $mtu = PVE::Tools::file_read_firstline("/sys/class/net/$bridge/mtu");
     die "bridge '$bridge' does not exist\n" if !$mtu;
 
@@ -514,6 +516,9 @@ sub tap_plug {
 
     $opts = {} if !defined($opts);
     $opts = { learning => $opts } if !ref($opts); # FIXME: backward compat, drop with PVE 8.0
+
+    # VPP bridges use vhost-user sockets, not tap devices
+    return if is_vpp_bridge($bridge);
 
     if (!defined($opts->{learning})) { # auto-detect
         $opts = {} if !defined($opts);
@@ -964,6 +969,11 @@ sub is_ovs_bridge {
     return 1 if $res == 0;
 
     die "failed to query OVS to determine type of '$bridge': $res\n";
+}
+
+sub is_vpp_bridge {
+    my ($bridge) = @_;
+    return defined($bridge) && $bridge =~ /^vppbr\d+$/;
 }
 
 # for backward compat, prefer the methods from the leaner IPRoute2 module.
